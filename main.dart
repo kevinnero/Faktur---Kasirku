@@ -116,17 +116,24 @@ pw.Column(crossAxisAlignment:isStruk?pw.CrossAxisAlignment.center:pw.CrossAxisAl
 pw.Container(color:isStruk?null:hc,width:double.infinity,padding:const pw.EdgeInsets.all(10),
 child:pw.Row(children:[if(logo!=null)pw.Image(logo,width:isStruk?35:55,height:isStruk?35:55),pw.SizedBox(width:8),
 pw.Text(shop,style:pw.TextStyle(fontSize:isStruk?14:22,fontWeight:pw.FontWeight.bold,color:isStruk?tc:PdfColor.fromInt(headerText.value)))])),
+  if(address.isNotEmpty)pw.Text(address,style:pw.TextStyle(color:tc,fontSize:9)),
+if(phone.isNotEmpty||email.isNotEmpty)pw.Text([phone,email].where((e)=>e.isNotEmpty).join(' | '),style:pw.TextStyle(color:tc,fontSize:9)),
+if(website.isNotEmpty)pw.Text(website,style:pw.TextStyle(color:tc,fontSize:9)),
 pw.Text(report?'LAPORAN PENJUALAN':'FAKTUR $nextNo  Template: $templateStyle',style:pw.TextStyle(color:tc)),pw.Divider(color:hc),
 if(!report)...[
 pw.Text('Pelanggan: ${customerCtrl.text}',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),
+  if(shipTo.isNotEmpty)pw.Text('Dikirim ke: $shipTo',style:pw.TextStyle(color:tc,fontSize:9)),
 ...cart.map((i)=>pw.Container(decoration:templateStyle=='Garis Tabel'?const pw.BoxDecoration(border:pw.Border(bottom:pw.BorderSide(width:0.5))):null,
 child:pw.Row(mainAxisAlignment:pw.MainAxisAlignment.spaceBetween,children:[pw.Text('${i['name']} x${i['qty']} -${i['discount']}%',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),pw.Text(rupiah.format(sub(i)-disc(i)),style:pw.TextStyle(color:tc,fontSize:isStruk?9:12))]))),
 pw.Divider(color:hc),pw.Text('Total ${rupiah.format(total)} Bayar ${rupiah.format(pay)} Hutang ${rupiah.format(debt)}',style:pw.TextStyle(color:tc,fontWeight:pw.FontWeight.bold,fontSize:isStruk?9:12)),
 if(notesCtrl.text.isNotEmpty)pw.Text('Catatan: ${notesCtrl.text}',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),
+  if(bank.isNotEmpty||accountNo.isNotEmpty)pw.Text('Pembayaran: $bank $accountNo a.n. $accountName',style:pw.TextStyle(color:tc,fontSize:9)),
 pw.SizedBox(height:16),pw.Text('Tanda tangan:',style:pw.TextStyle(color:tc)),
 pw.Container(width:150,height:60,child:pw.CustomPaint(painter:(canvas,size){canvas.setStrokeColor(tc);canvas.setLineWidth(1.5);
 for(int i=0;i<signature.length-1;i++){final a=signature[i],b=signature[i+1];if(a!=null&&b!=null){canvas.moveTo(a.dx*size.x/300,size.y-a.dy*size.y/150);canvas.lineTo(b.dx*size.x/300,size.y-b.dy*size.y/150);canvas.strokePath();}}})),
 pw.Text(shop,style:pw.TextStyle(color:tc))],
+  if(!report&&signer.isNotEmpty)pw.Text(signer,style:pw.TextStyle(color:tc,fontWeight:pw.FontWeight.bold)),
+if(!report&&signerTitle.isNotEmpty)pw.Text(signerTitle,style:pw.TextStyle(color:tc,fontSize:9)),
 if(report)...history.map((e)=>pw.Text('${e.date} ${e.no} ${e.customer} ${rupiah.format(e.total)} hutang ${rupiah.format(e.debt)} ${e.notes}',style:pw.TextStyle(color:tc))),
 ])])));
 await Printing.sharePdf(bytes:await doc.save(),filename:report?'laporan.pdf':'faktur.pdf');}
