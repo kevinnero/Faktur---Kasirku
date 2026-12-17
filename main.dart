@@ -198,46 +198,4 @@ ElevatedButton.icon(onPressed:()=>makePdf(report:true),icon:const Icon(Icons.pic
 ...history.map((e)=>ListTile(title:Text('${e.no} - ${e.customer}'),subtitle:Text('${e.date} hutang ${rupiah.format(e.debt)}\n${e.notes}'),trailing:Text(rupiah.format(e.total))))]);}
 Widget hutangPage(){final list=history.where((e)=>e.debt>0).toList();
 return ListView(padding:const EdgeInsets.all(16),children:[Text('Total Hutang: ${rupiah.format(list.fold(0,(a,b)=>a+b.debt))}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:Colors.red)),
-...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedB:textColor))]),
-Text('FAKTUR PENJUALAN',style:TextStyle(fontWeight:fw,color:textColor)),const Divider(),
-...cart.map((i)=>Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-Text('${i['name']} x${i['qty']} -${i['discount']}%',style:TextStyle(fontWeight:fw,color:textColor)),
-Text(rupiah.format(sub(i)-disc(i)),style:TextStyle(fontWeight:fw,color:textColor))])),
-const Divider(),Align(alignment:Alignment.centerRight,child:Text('Total ${rupiah.format(total)}',style:TextStyle(fontWeight:fw,color:textColor))),
-]))]));
-
-Widget produk()=>Column(children:[Expanded(child:ListView.builder(itemCount:products.length,itemBuilder:(_,i)=>ListTile(title:Text(products[i].name),subtitle:Text(rupiah.format(products[i].price)),trailing:IconButton(icon:const Icon(Icons.delete),onPressed:(){setState(()=>products.removeAt(i));save();})))),
-Padding(padding:const EdgeInsets.all(16),child:ElevatedButton(onPressed:addProduct,child:const Text('+ Tambah Produk')))]);
-void addProduct(){final n=TextEditingController(),h=TextEditingController();
-showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('Produk Baru'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Nama')),TextField(controller:h,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Harga'))]),
-actions:[TextButton(onPressed:(){setState(()=>products.add(Product(n.text,int.parse(h.text))));save();Navigator.pop(context);},child:const Text('Simpan'))]));}
-
-Widget riwayat(){final today=DateFormat('dd/MM/yyyy').format(DateTime.now());final omzet=history.where((e)=>e.date==today).fold(0,(a,b)=>a+b.total);
-return ListView(padding:const EdgeInsets.all(16),children:[
-Card(child:ListTile(title:const Text('Omzet Hari Ini'),subtitle:Text(rupiah.format(omzet),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)))),
-ElevatedButton.icon(onPressed:()=>makePdf(report:true),icon:const Icon(Icons.picture_as_pdf),label:const Text('Laporan PDF Lengkap')),
-...history.map((e)=>ListTile(title:Text('${e.no} - ${e.customer}'),subtitle:Text('${e.date} hutang ${rupiah.format(e.debt)}'),trailing:Text(rupiah.format(e.total))))]);}
-
-Widget hutangPage(){final list=history.where((e)=>e.debt>0).toList();
-return ListView(padding:const EdgeInsets.all(16),children:[
-Text('Total Hutang: ${rupiah.format(list.fold(0,(a,b)=>a+b.debt))}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:Colors.red)),
-...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedButton(onPressed:(){setState(()=>e.debt=0);save();},child:Text('Lunas ${rupiah.format(e.debt)}'))))]);}
-
-Widget setting()=>ListView(padding:const EdgeInsets.all(16),children:[
-TextFormField(initialValue:shop,decoration:const InputDecoration(labelText:'Nama Toko'),onChanged:(v){shop=v;save();setState((){});}),
-TextFormField(initialValue:watermark,decoration:const InputDecoration(labelText:'Watermark Tulisan'),onChanged:(v){watermark=v;save();setState((){});}),
-const SizedBox(height:12),
-ElevatedButton.icon(onPressed:()=>pick(true),icon:const Icon(Icons.image),label:const Text('Upload Logo Toko')),
-ElevatedButton.icon(onPressed:()=>pick(false),icon:const Icon(Icons.water_drop),label:const Text('Upload Gambar Watermark')),
-if(wmPath.isNotEmpty)TextButton(onPressed:(){setState(()=>wmPath='');save();},child:const Text('Hapus Watermark Gambar, pakai tulisan')),
-Text('Transparansi Watermark: ${(wmOpacity*100).round()}% ${wmOpacity<0.2?'(tipis)':wmOpacity>0.5?'(tebal)':''}'),
-Slider(value:wmOpacity,min:0.03,max:0.9,onChanged:(v){setState(()=>wmOpacity=v);save();}),
-Text('Ketebalan Teks Faktur: ${textBold.round()} ${textBold<=400?'(tipis)':textBold>=800?'(sangat tebal)':''}'),
-Slider(value:textBold,min:300,max:900,divisions:6,onChanged:(v){setState(()=>textBold=v);save();}),
-const Text('Warna Template'),colorRow(template,(c){template=c;}),
-const Text('Warna Teks Faktur'),colorRow(textColor,(c){textColor=c;}),
-const SizedBox(height:12),preview(),
-]);
-Widget colorRow(Color sel,Function(Color) f)=>Wrap(spacing:8,children:[Colors.blue,Colors.black,Colors.green,Colors.red,Colors.purple,Colors.orange,Colors.brown,Colors.grey]
-.map((c)=>GestureDetector(onTap:(){setState(()=>f(c));save();},child:CircleAvatar(backgroundColor:c,child:sel==c?const Icon(Icons.check,color:Colors.white):null))).toList());
-}
+...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedB
