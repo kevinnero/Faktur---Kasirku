@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,119 +9,196 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
-void main() => runApp(const MyApp());
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-  @override Widget build(BuildContext c) => MaterialApp(debugShowCheckedModeBanner:false, theme:ThemeData(useMaterial3:true,colorSchemeSeed:Colors.blue), home:const HomePage());
-}
-class Product{String name;int price;Product(this.name,this.price);Map toJson()=>{'name':name,'price':price};factory Product.fromJson(Map j)=>Product(j['name'],j['price']);}
-class Invoice{String no,customer,date;int total,debt;List items;Invoice(this.no,this.customer,this.date,this.total,this.debt,this.items);Map toJson()=>{'no':no,'customer':customer,'date':date,'total':total,'debt':debt,'items':items};factory Invoice.fromJson(Map j)=>Invoice(j['no'],j['customer'],j['date'],j['total'],j['debt']??0,j['items']);}
+void main()=>runApp(const MyApp());
+class MyApp extends StatelessWidget{const MyApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorSchemeSeed:Colors.blue),home:const HomePage());}
+class Product{String name,barcode;int price;Product(this.name,this.price,[this.barcode='']);Map toJson()=>{'name':name,'price':price,'barcode':barcode};factory Product.fromJson(Map j)=>Product(j['name'],j['price'],j['barcode']??'');}
+class Invoice{String no,customer,date,notes;int total,debt;List items;Invoice(this.no,this.customer,this.date,this.total,this.debt,this.items,this.notes);Map toJson()=>{'no':no,'customer':customer,'date':date,'total':total,'debt':debt,'items':items,'notes':notes};factory Invoice.fromJson(Map j)=>Invoice(j['no'],j['customer'],j['date'],j['total'],j['debt']??0,j['items'],j['notes']??'');}
 
 class HomePage extends StatefulWidget{const HomePage({super.key});@override State<HomePage> createState()=>_S();}
 class _S extends State<HomePage>{
-int tab=0;List<Product> products=[];List<Invoice> history=[];List<Map> cart=[];
-String shop='Toko Saya',watermark='LUNAS',logoPath='',wmPath='';
-Color template=Colors.blue,textColor=Colors.black;
-double wmOpacity=0.15,textBold=600; // 400 tipis - 900 tebal
-final customerCtrl=TextEditingController(),payCtrl=TextEditingController();
+int tab=0,counter=1;List<Product> products=[];List<Invoice> history=[];List<Map> cart=[];
+String shop='Toko Saya',watermark='LUNAS',logoPath='',wmPath='',invoiceFormat='INV-{no}',templateStyle='Modern',wmPosition='Diagonal';
+Color template=Colors.blue,textColor=Colors.black,wmColor=Colors.grey;
+double wmOpacity=0.15,textBold=600,wmSize=48,wmRotation=-30;
+List<Offset?> signature=[];
+final customerCtrl=TextEditingController(),payCtrl=TextEditingController(),notesCtrl=TextEditingController();
 final rupiah=NumberFormat.currency(locale:'id_ID',symbol:'Rp ',decimalDigits:0);
-int sub(Map i)=>(i['price'] as int)*(i['qty'] as int);
-int disc(Map i)=>(sub(i)*((i['discount']??0) as num)/100).round();
+final templates=['Modern','Klasik','Minimalis','Elegan Emas','Biru Corporate','Hijau Fresh','Merah Promo','Gelap Premium','Pastel','Garis Tabel','Struk 58mm','Struk 80mm'];
+int sub(Map i)=>(i['price']as int)*(i['qty']as int);
+int disc(Map i)=>(sub(i)*((i['discount']??0)as num)/100).round();
 int get total=>cart.fold(0,(a,b)=>a+sub(b)-disc(b));
 int get pay=>int.tryParse(payCtrl.text)??0;
-int get debt=> total>pay?total-pay:0;
+int get debt=>total>pay?total-pay:0;
 FontWeight get fw=>FontWeight.values[((textBold/100).round()-1).clamp(0,8)];
+bool get isStruk=>templateStyle.contains('Struk');
+String get nextNo=>invoiceFormat.replaceAll('{no}',counter.toString().padLeft(3,'0')).replaceAll('{tahun}',DateTime.now().year.toString()).replaceAll('{bulan}',DateTime.now().month.toString().padLeft(2,'0'));
+
+Color get headerColor{
+switch(templateStyle){
+case 'Elegan Emas':return const Color(0xFFB8860B);
+case 'Biru Corporate':return const Color(0xFF0D47A1);
+case 'Hijau Fresh':return const Color(0xFF2E7D32);
+case 'Merah Promo':return const Color(0xFFC62828);
+case 'Gelap Premium':return Colors.black;
+case 'Pastel':return const Color(0xFFF8BBD0);
+default:return template;
+}}
+Color get headerText=>templateStyle=='Pastel'?Colors.black:Colors.white;
 
 @override void initState(){super.initState();load();}
 Future load()async{final p=await SharedPreferences.getInstance();setState((){
 shop=p.getString('shop')??shop;watermark=p.getString('wm')??watermark;logoPath=p.getString('logo')??'';wmPath=p.getString('wmPath')??'';
-wmOpacity=p.getDouble('wmOpacity')??0.15;textBold=p.getDouble('textBold')??600;
-template=Color(p.getInt('template')??Colors.blue.value);textColor=Color(p.getInt('textColor')??Colors.black.value);
+invoiceFormat=p.getString('invoiceFormat')??invoiceFormat;templateStyle=p.getString('templateStyle')??templateStyle;wmPosition=p.getString('wmPosition')??wmPosition;counter=p.getInt('counter')??1;
+wmOpacity=p.getDouble('wmOpacity')??0.15;textBold=p.getDouble('textBold')??600;wmSize=p.getDouble('wmSize')??48;wmRotation=p.getDouble('wmRotation')??-30;
+template=Color(p.getInt('template')??Colors.blue.value);textColor=Color(p.getInt('textColor')??Colors.black.value);wmColor=Color(p.getInt('wmColor')??Colors.grey.value);
 products=(jsonDecode(p.getString('products')??'[]')as List).map((e)=>Product.fromJson(e)).toList();
 history=(jsonDecode(p.getString('history')??'[]')as List).map((e)=>Invoice.fromJson(e)).toList();});}
 Future save()async{final p=await SharedPreferences.getInstance();
 await p.setString('shop',shop);await p.setString('wm',watermark);await p.setString('logo',logoPath);await p.setString('wmPath',wmPath);
-await p.setDouble('wmOpacity',wmOpacity);await p.setDouble('textBold',textBold);
-await p.setInt('template',template.value);await p.setInt('textColor',textColor.value);
+await p.setString('invoiceFormat',invoiceFormat);await p.setString('templateStyle',templateStyle);await p.setString('wmPosition',wmPosition);await p.setInt('counter',counter);
+await p.setDouble('wmOpacity',wmOpacity);await p.setDouble('textBold',textBold);await p.setDouble('wmSize',wmSize);await p.setDouble('wmRotation',wmRotation);
+await p.setInt('template',template.value);await p.setInt('textColor',textColor.value);await p.setInt('wmColor',wmColor.value);
 await p.setString('products',jsonEncode(products.map((e)=>e.toJson()).toList()));
 await p.setString('history',jsonEncode(history.map((e)=>e.toJson()).toList()));}
 
 void addToCart(Product p){final i=cart.indexWhere((e)=>e['name']==p.name);setState(()=>i>=0?cart[i]['qty']++:cart.add({'name':p.name,'price':p.price,'qty':1,'discount':0}));}
 Future pick(bool isLogo)async{final img=await ImagePicker().pickImage(source:ImageSource.gallery);if(img!=null){setState(()=>isLogo?logoPath=img.path:wmPath=img.path);save();}}
+Future scanBarcode({bool forProduct=false,TextEditingController? target})async{
+final code=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('Scan Barcode')),body:MobileScanner(onDetect:(capture){final v=capture.barcodes.firstOrNull?.rawValue;if(v!=null)Navigator.pop(context,v);}))));
+if(code==null)return;if(forProduct&&target!=null){target.text=code;return;}
+final p=products.where((e)=>e.barcode==code).firstOrNull;
+if(p!=null)addToCart(p);else if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Barcode $code belum ada')));}
 
 String invoiceText(String no){var s='*$shop*\nFAKTUR $no\nPelanggan: ${customerCtrl.text}\n---\n';
 for(var i in cart)s+='${i['name']} x${i['qty']} diskon ${i['discount']}% = ${rupiah.format(sub(i)-disc(i))}\n';
-s+='---\nTotal: ${rupiah.format(total)}\nBayar: ${rupiah.format(pay)}\nHutang: ${rupiah.format(debt)}\nKembali: ${rupiah.format(pay>total?pay-total:0)}\nTerima kasih!';return s;}
+s+='---\nTotal: ${rupiah.format(total)}\nBayar: ${rupiah.format(pay)}\nHutang: ${rupiah.format(debt)}';
+if(notesCtrl.text.isNotEmpty)s+='\nCatatan: ${notesCtrl.text}';return '$s\nTerima kasih!';}
+Future<String> saveInvoice()async{final no=nextNo;counter++;history.insert(0,Invoice(no,customerCtrl.text,DateFormat('dd/MM/yyyy').format(DateTime.now()),total,debt,List.from(cart),notesCtrl.text));await save();return no;}
+Future checkoutWA()async{final no=await saveInvoice();await launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(invoiceText(no))}'),mode:LaunchMode.externalApplication);clearTx();}
+void clearTx()=>setState((){cart.clear();payCtrl.clear();customerCtrl.clear();notesCtrl.clear();signature=[];});
 
-Future saveInvoice()async{final no='INV-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-history.insert(0,Invoice(no,customerCtrl.text,DateFormat('dd/MM/yyyy').format(DateTime.now()),total,debt,List.from(cart)));await save();return no;}
-
-Future checkoutWA()async{final no=await saveInvoice();await launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(invoiceText(no))}'),mode:LaunchMode.externalApplication);setState((){cart.clear();payCtrl.clear();customerCtrl.clear();});}
-
-Future makePdf({bool report=false})async{
-final doc=pw.Document();
-pw.MemoryImage? logo,wmImg;
-if(logoPath.isNotEmpty&&File(logoPath).existsSync())logo=pw.MemoryImage(File(logoPath).readAsBytesSync());
-if(wmPath.isNotEmpty&&File(wmPath).existsSync())wmImg=pw.MemoryImage(File(wmPath).readAsBytesSync());
-final tc=PdfColor.fromInt(textColor.value);
-doc.addPage(pw.Page(pageFormat:PdfPageFormat.a4,build:(c)=>pw.Stack(alignment:pw.Alignment.center,children:[
-if(wmImg!=null)pw.Opacity(opacity:wmOpacity,child:pw.Image(wmImg,width:350)),
-if(wmImg==null)pw.Opacity(opacity:wmOpacity,child:pw.Transform.rotate(angle:-0.5,child:pw.Text(watermark,style:pw.TextStyle(fontSize:60,fontWeight:pw.FontWeight.bold)))),
-pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
-pw.Row(children:[if(logo!=null)pw.Image(logo,width:60,height:60),pw.SizedBox(width:10),pw.Text(shop,style:pw.TextStyle(fontSize:22,fontWeight:pw.FontWeight.bold,color:tc))]),
-pw.Text(report?'LAPORAN PENJUALAN':'FAKTUR PENJUALAN',style:pw.TextStyle(color:tc)),
-pw.Divider(),
-if(!report)...[
-pw.Text('Pelanggan: ${customerCtrl.text}',style:pw.TextStyle(color:tc)),
-...cart.map((i)=>pw.Row(mainAxisAlignment:pw.MainAxisAlignment.spaceBetween,children:[pw.Text('${i['name']} x${i['qty']} disc ${i['discount']}%',style:pw.TextStyle(color:tc)),pw.Text(rupiah.format(sub(i)-disc(i)),style:pw.TextStyle(color:tc))])),
-pw.Divider(),pw.Text('Total: ${rupiah.format(total)}  Bayar: ${rupiah.format(pay)}  Hutang: ${rupiah.format(debt)}',style:pw.TextStyle(color:tc,fontWeight:pw.FontWeight.bold)),
-],
-if(report)...history.map((e)=>pw.Row(mainAxisAlignment:pw.MainAxisAlignment.spaceBetween,children:[pw.Text('${e.date} ${e.no} ${e.customer}',style:pw.TextStyle(color:tc)),pw.Text('${rupiah.format(e.total)} hutang ${rupiah.format(e.debt)}',style:pw.TextStyle(color:tc))])),
-if(report)pw.Text('Total Omzet: ${rupiah.format(history.fold(0,(a,b)=>a+b.total))}',style:pw.TextStyle(color:tc,fontWeight:pw.FontWeight.bold)),
-])])));
-await Printing.sharePdf(bytes:await doc.save(),filename:report?'laporan.pdf':'faktur.pdf');
+Widget watermarkWidget(){
+Widget one;
+if(wmPath.isNotEmpty){one=Image.file(File(wmPath),width:wmSize*5);}
+else{one=Text(watermark,style:TextStyle(fontSize:wmSize,fontWeight:FontWeight.w900,color:wmColor),textAlign:TextAlign.center);}
+one=Opacity(opacity:wmOpacity,child:Transform.rotate(angle:wmRotation*pi/180,child:one));
+if(wmPosition=='Berulang'){
+return Positioned.fill(child:Wrap(spacing:30,runSpacing:40,children:List.generate(12,(_)=>SizedBox(width:150,child:one))));
+}
+Alignment a=Alignment.center;
+if(wmPosition=='Atas')a=Alignment.topCenter;
+if(wmPosition=='Bawah')a=Alignment.bottomCenter;
+return Positioned.fill(child:Align(alignment:a,child:one));
 }
 
-@override Widget build(BuildContext c){
-final pages=[kasir(),produk(),riwayat(),hutangPage(),setting()];
-return Scaffold(appBar:AppBar(title:Text(shop),backgroundColor:template,foregroundColor:Colors.white),body:pages[tab],
+Future makePdf({bool report=false})async{
+final doc=pw.Document();pw.MemoryImage? logo,wmImg;
+if(logoPath.isNotEmpty&&File(logoPath).existsSync())logo=pw.MemoryImage(File(logoPath).readAsBytesSync());
+if(wmPath.isNotEmpty&&File(wmPath).existsSync())wmImg=pw.MemoryImage(File(wmPath).readAsBytesSync());
+final tc=PdfColor.fromInt(textColor.value);final hc=PdfColor.fromInt(headerColor.value);final wc=PdfColor.fromInt(wmColor.value);
+final format=templateStyle=='Struk 58mm'?PdfPageFormat.roll57:templateStyle=='Struk 80mm'?PdfPageFormat.roll80:PdfPageFormat.a4;
+pw.Widget wmPdf(){
+pw.Widget one=wmImg!=null?pw.Image(wmImg,width:wmSize*6):pw.Text(watermark,style:pw.TextStyle(fontSize:wmSize+12,fontWeight:pw.FontWeight.bold,color:wc));
+one=pw.Opacity(opacity:wmOpacity,child:pw.Transform.rotate(angle:wmRotation*pi/180,child:one));
+if(wmPosition=='Berulang')return pw.Positioned.fill(child:pw.Wrap(spacing:40,runSpacing:60,children:List.generate(9,(_)=>pw.SizedBox(width:180,child:one))));
+var a=pw.Alignment.center;if(wmPosition=='Atas')a=pw.Alignment.topCenter;if(wmPosition=='Bawah')a=pw.Alignment.bottomCenter;
+return pw.Positioned.fill(child:pw.Align(alignment:a,child:one));
+}
+doc.addPage(pw.Page(pageFormat:format,build:(c)=>pw.Stack(children:[
+if(!isStruk)wmPdf(),
+pw.Column(crossAxisAlignment:isStruk?pw.CrossAxisAlignment.center:pw.CrossAxisAlignment.start,children:[
+pw.Container(color:isStruk?null:hc,width:double.infinity,padding:const pw.EdgeInsets.all(10),
+child:pw.Row(children:[if(logo!=null)pw.Image(logo,width:isStruk?35:55,height:isStruk?35:55),pw.SizedBox(width:8),
+pw.Text(shop,style:pw.TextStyle(fontSize:isStruk?14:22,fontWeight:pw.FontWeight.bold,color:isStruk?tc:PdfColor.fromInt(headerText.value)))])),
+pw.Text(report?'LAPORAN PENJUALAN':'FAKTUR $nextNo  Template: $templateStyle',style:pw.TextStyle(color:tc)),pw.Divider(color:hc),
+if(!report)...[
+pw.Text('Pelanggan: ${customerCtrl.text}',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),
+...cart.map((i)=>pw.Container(decoration:templateStyle=='Garis Tabel'?const pw.BoxDecoration(border:pw.Border(bottom:pw.BorderSide(width:0.5))):null,
+child:pw.Row(mainAxisAlignment:pw.MainAxisAlignment.spaceBetween,children:[pw.Text('${i['name']} x${i['qty']} -${i['discount']}%',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),pw.Text(rupiah.format(sub(i)-disc(i)),style:pw.TextStyle(color:tc,fontSize:isStruk?9:12))]))),
+pw.Divider(color:hc),pw.Text('Total ${rupiah.format(total)} Bayar ${rupiah.format(pay)} Hutang ${rupiah.format(debt)}',style:pw.TextStyle(color:tc,fontWeight:pw.FontWeight.bold,fontSize:isStruk?9:12)),
+if(notesCtrl.text.isNotEmpty)pw.Text('Catatan: ${notesCtrl.text}',style:pw.TextStyle(color:tc,fontSize:isStruk?9:12)),
+pw.SizedBox(height:16),pw.Text('Tanda tangan:',style:pw.TextStyle(color:tc)),
+pw.Container(width:150,height:60,child:pw.CustomPaint(painter:(canvas,size){canvas.setStrokeColor(tc);canvas.setLineWidth(1.5);
+for(int i=0;i<signature.length-1;i++){final a=signature[i],b=signature[i+1];if(a!=null&&b!=null){canvas.moveTo(a.dx*size.x/300,size.y-a.dy*size.y/150);canvas.lineTo(b.dx*size.x/300,size.y-b.dy*size.y/150);canvas.strokePath();}}})),
+pw.Text(shop,style:pw.TextStyle(color:tc))],
+if(report)...history.map((e)=>pw.Text('${e.date} ${e.no} ${e.customer} ${rupiah.format(e.total)} hutang ${rupiah.format(e.debt)} ${e.notes}',style:pw.TextStyle(color:tc))),
+])])));
+await Printing.sharePdf(bytes:await doc.save(),filename:report?'laporan.pdf':'faktur.pdf');}
+
+@override Widget build(BuildContext c){final pages=[kasir(),produk(),riwayat(),hutangPage(),setting()];
+return Scaffold(appBar:AppBar(title:Text(shop),backgroundColor:headerColor,foregroundColor:headerText),body:pages[tab],
 bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
-NavigationDestination(icon:Icon(Icons.point_of_sale),label:'Kasir'),
-NavigationDestination(icon:Icon(Icons.inventory),label:'Produk'),
-NavigationDestination(icon:Icon(Icons.receipt_long),label:'Riwayat'),
-NavigationDestination(icon:Icon(Icons.money_off),label:'Hutang'),
+NavigationDestination(icon:Icon(Icons.point_of_sale),label:'Kasir'),NavigationDestination(icon:Icon(Icons.inventory),label:'Produk'),
+NavigationDestination(icon:Icon(Icons.receipt_long),label:'Riwayat'),NavigationDestination(icon:Icon(Icons.money_off),label:'Hutang'),
 NavigationDestination(icon:Icon(Icons.settings),label:'Template')]));}
 
 Widget kasir()=>ListView(padding:const EdgeInsets.all(16),children:[
+Text('No Faktur: $nextNo  |  Template: $templateStyle',style:const TextStyle(fontWeight:FontWeight.bold)),
 TextField(controller:customerCtrl,decoration:const InputDecoration(labelText:'Nama Pelanggan',border:OutlineInputBorder())),const SizedBox(height:12),
+ElevatedButton.icon(onPressed:()=>scanBarcode(),icon:const Icon(Icons.qr_code_scanner),label:const Text('Scan Barcode Produk')),const SizedBox(height:8),
 Wrap(spacing:8,children:products.map((p)=>ActionChip(label:Text('${p.name}\n${rupiah.format(p.price)}'),onPressed:()=>addToCart(p))).toList()),
 const Divider(height:32),
-...cart.asMap().entries.map((e){final i=e.value;return ListTile(
-title:Text(i['name']),subtitle:Text('${rupiah.format(i['price'])} x${i['qty']}  diskon ${i['discount']}%'),
-trailing:Text(rupiah.format(sub(i)-disc(i))),
-onTap:()=>editDiscount(e.key));}),
-const Text('Tap item di keranjang buat atur diskon',style:TextStyle(fontSize:12,color:Colors.grey)),
+...cart.asMap().entries.map((e){final i=e.value;return ListTile(title:Text(i['name']),subtitle:Text('${rupiah.format(i['price'])} x${i['qty']} diskon ${i['discount']}%'),trailing:Text(rupiah.format(sub(i)-disc(i))),onTap:()=>editDiscount(e.key));}),
 Text('Total: ${rupiah.format(total)}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
 TextField(controller:payCtrl,keyboardType:TextInputType.number,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Uang Bayar')),
-Text(debt>0?'Hutang pelanggan: ${rupiah.format(debt)}':'Kembalian: ${rupiah.format(pay-total)}',style:TextStyle(color:debt>0?Colors.red:Colors.green,fontWeight:FontWeight.bold)),
+Text(debt>0?'Hutang: ${rupiah.format(debt)}':'Kembalian: ${rupiah.format(pay-total)}',style:TextStyle(color:debt>0?Colors.red:Colors.green,fontWeight:FontWeight.bold)),
+TextField(controller:notesCtrl,maxLines:2,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Catatan Pembelian')),
+const SizedBox(height:12),OutlinedButton.icon(onPressed:signDialog,icon:const Icon(Icons.draw),label:Text(signature.isEmpty?'Tambah Tanda Tangan':'Ubah Tanda Tangan')),
 const SizedBox(height:16),preview(),const SizedBox(height:16),
 ElevatedButton.icon(onPressed:cart.isEmpty?null:checkoutWA,icon:const Icon(Icons.chat),label:const Text('Simpan & Kirim WhatsApp')),
-OutlinedButton.icon(onPressed:cart.isEmpty?null:()async{await saveInvoice();await makePdf();},icon:const Icon(Icons.picture_as_pdf),label:const Text('Simpan & Buat PDF Faktur')),
-]);
+OutlinedButton.icon(onPressed:cart.isEmpty?null:()async{await makePdf();await saveInvoice();clearTx();},icon:const Icon(Icons.picture_as_pdf),label:const Text('Simpan & Buat PDF'))]);
 
+void signDialog(){List<Offset?> temp=List.from(signature);
+showDialog(context:context,builder:(_)=>StatefulBuilder(builder:(c,setS)=>AlertDialog(title:const Text('Tanda Tangan'),
+content:Container(width:300,height:150,decoration:BoxDecoration(border:Border.all(color:Colors.grey)),
+child:GestureDetector(onPanUpdate:(d)=>setS(()=>temp.add(d.localPosition)),onPanEnd:(_)=>setS(()=>temp.add(null)),child:CustomPaint(painter:SigPainter(temp),size:const Size(300,150)))),
+actions:[TextButton(onPressed:()=>setS(()=>temp=[]),child:const Text('Hapus')),TextButton(onPressed:(){setState(()=>signature=temp);Navigator.pop(context);},child:const Text('Simpan'))])));}
 void editDiscount(int idx){final ctrl=TextEditingController(text:'${cart[idx]['discount']}');
-showDialog(context:context,builder:(_)=>AlertDialog(title:Text('Diskon ${cart[idx]['name']} (%)'),
-content:TextField(controller:ctrl,keyboardType:TextInputType.number),
+showDialog(context:context,builder:(_)=>AlertDialog(title:Text('Diskon ${cart[idx]['name']} (%)'),content:TextField(controller:ctrl,keyboardType:TextInputType.number),
 actions:[TextButton(onPressed:(){setState(()=>cart[idx]['discount']=num.tryParse(ctrl.text)??0);Navigator.pop(context);},child:const Text('Simpan')),
-TextButton(onPressed:(){setState(()=>cart.removeAt(idx));Navigator.pop(context);},child:const Text('Hapus Item'))]));}
+TextButton(onPressed:(){setState(()=>cart.removeAt(idx));Navigator.pop(context);},child:const Text('Hapus'))]));}
 
-Widget preview()=>Card(child:Stack(alignment:Alignment.center,children:[
-if(wmPath.isNotEmpty)Opacity(opacity:wmOpacity,child:Image.file(File(wmPath),width:250)),
-if(wmPath.isEmpty)Opacity(opacity:wmOpacity,child:Transform.rotate(angle:-0.5,child:Text(watermark,style:const TextStyle(fontSize:48,fontWeight:FontWeight.w900)))),
-Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-Row(children:[if(logoPath.isNotEmpty)Image.file(File(logoPath),width:50,height:50),const SizedBox(width:10),
-Text(shop,style:TextStyle(fontSize:20,fontWeight:fw,color:textColor))]),
+Widget preview(){
+final width=templateStyle=='Struk 58mm'?220.0:templateStyle=='Struk 80mm'?300.0:null;
+return Center(child:SizedBox(width:width,child:Card(
+color:templateStyle=='Gelap Premium'?Colors.grey[900]:templateStyle=='Pastel'?const Color(0xFFFFF1F5):Colors.white,
+shape:templateStyle=='Klasik'||templateStyle=='Garis Tabel'?RoundedRectangleBorder(borderRadius:BorderRadius.zero,side:BorderSide(color:headerColor,width:2)):null,
+elevation:templateStyle=='Minimalis'?0:3,
+child:ClipRect(child:Stack(children:[
+if(!isStruk)watermarkWidget(),
+Padding(padding:EdgeInsets.all(isStruk?10:16),child:Column(crossAxisAlignment:isStruk?CrossAxisAlignment.center:CrossAxisAlignment.start,children:[
+Container(color:isStruk?null:headerColor,width:double.infinity,padding:const EdgeInsets.all(10),
+child:Row(mainAxisAlignment:isStruk?MainAxisAlignment.center:MainAxisAlignment.start,children:[
+if(logoPath.isNotEmpty)Image.file(File(logoPath),width:isStruk?35:50,height:isStruk?35:50),const SizedBox(width:8),
+Text(shop,style:TextStyle(fontSize:isStruk?16:20,fontWeight:fw,color:isStruk?textColor:headerText))])),
+Text('FAKTUR $nextNo',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+Text(customerCtrl.text,style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),Divider(color:headerColor),
+...cart.map((i)=>Container(decoration:templateStyle=='Garis Tabel'?const BoxDecoration(border:Border(bottom:BorderSide(width:0.5))):null,
+child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Expanded(child:Text('${i['name']} x${i['qty']} -${i['discount']}%',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor,fontSize:isStruk?11:14))),
+Text(rupiah.format(sub(i)-disc(i)),style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor,fontSize:isStruk?11:14))]))),
+Divider(color:headerColor),Text('Total ${rupiah.format(total)}',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+if(notesCtrl.text.isNotEmpty)Text('Catatan: ${notesCtrl.text}',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+const SizedBox(height:10),Text('Tanda tangan:',style:TextStyle(color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+CustomPaint(painter:SigPainter(signature,color:templateStyle=='Gelap Premium'?Colors.white:Colors.black),size:const Size(150,60)),
+Text(shop,style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+]))]))));}
+
+Widget produk()=>Column(children:[Expanded(child:ListView.builder(itemCount:products.length,itemBuilder:(_,i)=>ListTile(title:Text(products[i].name),subtitle:Text('${rupiah.format(products[i].price)} ${products[i].barcode}'),trailing:IconButton(icon:const Icon(Icons.delete),onPressed:(){setState(()=>products.removeAt(i));save();})))),
+Padding(padding:const EdgeInsets.all(16),child:ElevatedButton(onPressed:addProduct,child:const Text('+ Tambah Produk')))]);
+void addProduct(){final n=TextEditingController(),h=TextEditingController(),b=TextEditingController();
+showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('Produk Baru'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+TextField(controller:n,decoration:const InputDecoration(labelText:'Nama')),TextField(controller:h,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Harga')),
+Row(children:[Expanded(child:TextField(controller:b,decoration:const InputDecoration(labelText:'Barcode'))),IconButton(icon:const Icon(Icons.qr_code_scanner),onPressed:()=>scanBarcode(forProduct:true,target:b))])]),
+actions:[TextButton(onPressed:(){setState(()=>products.add(Product(n.text,int.parse(h.text),b.text)));save();Navigator.pop(context);},child:const Text('Simpan'))]));}
+Widget riwayat(){final today=DateFormat('dd/MM/yyyy').format(DateTime.now());final omzet=history.where((e)=>e.date==today).fold(0,(a,b)=>a+b.total);
+return ListView(padding:const EdgeInsets.all(16),children:[Card(child:ListTile(title:const Text('Omzet Hari Ini'),subtitle:Text(rupiah.format(omzet),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)))),
+ElevatedButton.icon(onPressed:()=>makePdf(report:true),icon:const Icon(Icons.picture_as_pdf),label:const Text('Laporan PDF Lengkap')),
+...history.map((e)=>ListTile(title:Text('${e.no} - ${e.customer}'),subtitle:Text('${e.date} hutang ${rupiah.format(e.debt)}\n${e.notes}'),trailing:Text(rupiah.format(e.total))))]);}
+Widget hutangPage(){final list=history.where((e)=>e.debt>0).toList();
+return ListView(padding:const EdgeInsets.all(16),children:[Text('Total Hutang: ${rupiah.format(list.fold(0,(a,b)=>a+b.debt))}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:Colors.red)),
+...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedB:textColor))]),
 Text('FAKTUR PENJUALAN',style:TextStyle(fontWeight:fw,color:textColor)),const Divider(),
 ...cart.map((i)=>Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
 Text('${i['name']} x${i['qty']} -${i['discount']}%',style:TextStyle(fontWeight:fw,color:textColor)),
