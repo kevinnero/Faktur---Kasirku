@@ -21,6 +21,7 @@ class _S extends State<HomePage>{
 int tab=0,counter=1;List<Product> products=[];List<Invoice> history=[];List<Map> cart=[];
 String shop='Toko Saya',watermark='LUNAS',logoPath='',wmPath='',invoiceFormat='INV-{no}',templateStyle='Modern',wmPosition='Diagonal';
 Color template=Colors.blue,textColor=Colors.black,wmColor=Colors.grey;
+  Color get templateTextColor=>textColor;
 double wmOpacity=0.15,textBold=600,wmSize=48,wmRotation=-30;
 List<Offset?> signature=[];
   String address='',phone='',email='',website='',shipTo='',bank='',accountNo='',accountName='',signer='',signerTitle='';
