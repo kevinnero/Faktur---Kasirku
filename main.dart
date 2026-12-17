@@ -183,7 +183,7 @@ if(notesCtrl.text.isNotEmpty)Text('Catatan: ${notesCtrl.text}',style:TextStyle(f
 const SizedBox(height:10),Text('Tanda tangan:',style:TextStyle(color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
 CustomPaint(painter:SigPainter(signature,color:templateStyle=='Gelap Premium'?Colors.white:Colors.black),size:const Size(150,60)),
 Text(shop,style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
-]))]))));}
+]))])))));}
 
 Widget produk()=>Column(children:[Expanded(child:ListView.builder(itemCount:products.length,itemBuilder:(_,i)=>ListTile(title:Text(products[i].name),subtitle:Text('${rupiah.format(products[i].price)} ${products[i].barcode}'),trailing:IconButton(icon:const Icon(Icons.delete),onPressed:(){setState(()=>products.removeAt(i));save();})))),
 Padding(padding:const EdgeInsets.all(16),child:ElevatedButton(onPressed:addProduct,child:const Text('+ Tambah Produk')))]);
