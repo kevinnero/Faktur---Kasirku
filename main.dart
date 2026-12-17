@@ -177,16 +177,23 @@ Container(color:isStruk?null:headerColor,width:double.infinity,padding:const Edg
 child:Row(mainAxisAlignment:isStruk?MainAxisAlignment.center:MainAxisAlignment.start,children:[
 if(logoPath.isNotEmpty)Image.file(File(logoPath),width:isStruk?35:50,height:isStruk?35:50),const SizedBox(width:8),
 Text(shop,style:TextStyle(fontSize:isStruk?16:20,fontWeight:fw,color:isStruk?textColor:headerText))])),
+  if(address.isNotEmpty)Text(address,style:TextStyle(fontSize:11,color:templateTextColor)),
+if(phone.isNotEmpty||email.isNotEmpty)Text([phone,email].where((e)=>e.isNotEmpty).join(' | '),style:TextStyle(fontSize:11,color:templateTextColor)),
+if(website.isNotEmpty)Text(website,style:TextStyle(fontSize:11,color:templateTextColor)),
 Text('FAKTUR $nextNo',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
 Text(customerCtrl.text,style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),Divider(color:headerColor),
+  if(shipTo.isNotEmpty)Text('Dikirim ke: $shipTo',style:TextStyle(fontSize:11,color:templateTextColor)),
 ...cart.map((i)=>Container(decoration:templateStyle=='Garis Tabel'?const BoxDecoration(border:Border(bottom:BorderSide(width:0.5))):null,
 child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Expanded(child:Text('${i['name']} x${i['qty']} -${i['discount']}%',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor,fontSize:isStruk?11:14))),
 Text(rupiah.format(sub(i)-disc(i)),style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor,fontSize:isStruk?11:14))]))),
 Divider(color:headerColor),Text('Total ${rupiah.format(total)}',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
 if(notesCtrl.text.isNotEmpty)Text('Catatan: ${notesCtrl.text}',style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+  if(bank.isNotEmpty||accountNo.isNotEmpty)Text('Pembayaran: $bank $accountNo a.n. $accountName',style:TextStyle(fontSize:11,color:templateTextColor)),
 const SizedBox(height:10),Text('Tanda tangan:',style:TextStyle(color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
 CustomPaint(painter:SigPainter(signature,color:templateStyle=='Gelap Premium'?Colors.white:Colors.black),size:const Size(150,60)),
 Text(shop,style:TextStyle(fontWeight:fw,color:templateStyle=='Gelap Premium'?Colors.white:textColor)),
+  if(signer.isNotEmpty)Text(signer,style:TextStyle(fontWeight:FontWeight.bold,color:templateTextColor)),
+if(signerTitle.isNotEmpty)Text(signerTitle,style:TextStyle(fontSize:11,color:templateTextColor)),
 ]))])))));}
 
 Widget produk()=>Column(children:[Expanded(child:ListView.builder(itemCount:products.length,itemBuilder:(_,i)=>ListTile(title:Text(products[i].name),subtitle:Text('${rupiah.format(products[i].price)} ${products[i].barcode}'),trailing:IconButton(icon:const Icon(Icons.delete),onPressed:(){setState(()=>products.removeAt(i));save();})))),
