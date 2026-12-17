@@ -198,4 +198,34 @@ ElevatedButton.icon(onPressed:()=>makePdf(report:true),icon:const Icon(Icons.pic
 ...history.map((e)=>ListTile(title:Text('${e.no} - ${e.customer}'),subtitle:Text('${e.date} hutang ${rupiah.format(e.debt)}\n${e.notes}'),trailing:Text(rupiah.format(e.total))))]);}
 Widget hutangPage(){final list=history.where((e)=>e.debt>0).toList();
 return ListView(padding:const EdgeInsets.all(16),children:[Text('Total Hutang: ${rupiah.format(list.fold(0,(a,b)=>a+b.debt))}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:Colors.red)),
-...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedB
+...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedButton(onPressed:(){setState(()=>e.debt=0);save();},child:Text('Lunas ${rupiah.format(e.debt)}'))))]);}
+Widget setting()=>ListView(padding:const EdgeInsets.all(16),children:[
+TextFormField(initialValue:shop,decoration:const InputDecoration(labelText:'Nama Toko'),onChanged:(v){shop=v;save();setState((){});}),
+TextFormField(initialValue:invoiceFormat,decoration:const InputDecoration(labelText:'Format Nomor Faktur',helperText:'{no} {bulan} {tahun}'),onChanged:(v){invoiceFormat=v;save();setState((){});}),
+Text('Contoh: $nextNo'),
+TextFormField(initialValue:'$counter',keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Nomor Urut Berikutnya'),onChanged:(v){counter=int.tryParse(v)??1;save();setState((){});}),
+const SizedBox(height:16),const Text('Template Faktur (12 Pilihan)',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+Wrap(spacing:8,runSpacing:8,children:templates.map((t)=>ChoiceChip(label:Text(t),selected:templateStyle==t,onSelected:(_){setState(()=>templateStyle=t);save();})).toList()),
+const Divider(height:32),const Text('Atur Watermark Sendiri',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+TextFormField(initialValue:watermark,decoration:const InputDecoration(labelText:'Tulisan Watermark'),onChanged:(v){watermark=v;save();setState((){});}),
+ElevatedButton.icon(onPressed:()=>pick(false),icon:const Icon(Icons.water_drop),label:const Text('Upload Gambar Watermark')),
+if(wmPath.isNotEmpty)TextButton(onPressed:(){setState(()=>wmPath='');save();},child:const Text('Hapus Gambar, Pakai Tulisan')),
+const Text('Posisi Watermark'),
+Wrap(spacing:8,children:['Tengah','Diagonal','Atas','Bawah','Berulang'].map((t)=>ChoiceChip(label:Text(t),selected:wmPosition==t,onSelected:(_){setState(()=>wmPosition=t);save();})).toList()),
+Text('Ukuran Watermark: ${wmSize.round()}'),Slider(value:wmSize,min:16,max:90,onChanged:(v){setState(()=>wmSize=v);save();}),
+Text('Putaran Watermark: ${wmRotation.round()} derajat'),Slider(value:wmRotation,min:-90,max:90,onChanged:(v){setState(()=>wmRotation=v);save();}),
+Text('Transparansi: ${(wmOpacity*100).round()}%'),Slider(value:wmOpacity,min:0.03,max:0.9,onChanged:(v){setState(()=>wmOpacity=v);save();}),
+const Text('Warna Watermark Tulisan'),colorRow(wmColor,(c)=>wmColor=c),
+const Divider(height:32),
+ElevatedButton.icon(onPressed:()=>pick(true),icon:const Icon(Icons.image),label:const Text('Upload Logo Toko')),
+Text('Ketebalan Teks: ${textBold.round()}'),Slider(value:textBold,min:300,max:900,divisions:6,onChanged:(v){setState(()=>textBold=v);save();}),
+const Text('Warna Template'),colorRow(template,(c)=>template=c),
+const Text('Warna Teks'),colorRow(textColor,(c)=>textColor=c),
+const SizedBox(height:12),const Text('Pratinjau Langsung:',style:TextStyle(fontWeight:FontWeight.bold)),preview(),
+]);
+Widget colorRow(Color sel,Function(Color) f)=>Wrap(spacing:8,children:[Colors.blue,Colors.black,Colors.green,Colors.red,Colors.purple,Colors.orange,Colors.brown,Colors.grey,Colors.pink,Colors.teal].map((c)=>GestureDetector(onTap:(){setState(()=>f(c));save();},child:CircleAvatar(backgroundColor:c,child:sel==c?const Icon(Icons.check,color:Colors.white):null))).toList());
+}
+class SigPainter extends CustomPainter{final List<Offset?> points;final Color color;SigPainter(this.points,{this.color=Colors.black});
+@override void paint(Canvas canvas,Size size){final paint=Paint()..color=color..strokeWidth=2..strokeCap=StrokeCap.round;final sx=size.width/300,sy=size.height/150;
+for(int i=0;i<points.length-1;i++){final a=points[i],b=points[i+1];if(a!=null&&b!=null)canvas.drawLine(Offset(a.dx*sx,a.dy*sy),Offset(b.dx*sx,b.dy*sy),paint);}}
+@override bool shouldRepaint(covariant CustomPainter old)=>true;}
