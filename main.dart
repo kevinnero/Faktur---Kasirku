@@ -140,6 +140,7 @@ NavigationDestination(icon:Icon(Icons.settings),label:'Template')]));}
 Widget kasir()=>ListView(padding:const EdgeInsets.all(16),children:[
 Text('No Faktur: $nextNo  |  Template: $templateStyle',style:const TextStyle(fontWeight:FontWeight.bold)),
 TextField(controller:customerCtrl,decoration:const InputDecoration(labelText:'Nama Pelanggan',border:OutlineInputBorder())),const SizedBox(height:12),
+  TextFormField(initialValue:shipTo,decoration:const InputDecoration(labelText:'Dikirim ke (nama/alamat)'),onChanged:(v){shipTo=v;save();setState((){});}),
 ElevatedButton.icon(onPressed:()=>scanBarcode(),icon:const Icon(Icons.qr_code_scanner),label:const Text('Scan Barcode Produk')),const SizedBox(height:8),
 Wrap(spacing:8,children:products.map((p)=>ActionChip(label:Text('${p.name}\n${rupiah.format(p.price)}'),onPressed:()=>addToCart(p))).toList()),
 const Divider(height:32),
@@ -204,6 +205,15 @@ return ListView(padding:const EdgeInsets.all(16),children:[Text('Total Hutang: $
 ...list.map((e)=>ListTile(title:Text(e.customer.isEmpty?'(tanpa nama)':e.customer),subtitle:Text('${e.no} ${e.date}'),trailing:ElevatedButton(onPressed:(){setState(()=>e.debt=0);save();},child:Text('Lunas ${rupiah.format(e.debt)}'))))]);}
 Widget setting()=>ListView(padding:const EdgeInsets.all(16),children:[
 TextFormField(initialValue:shop,decoration:const InputDecoration(labelText:'Nama Toko'),onChanged:(v){shop=v;save();setState((){});}),
+  TextFormField(initialValue:address,decoration:const InputDecoration(labelText:'Alamat Toko'),onChanged:(v){address=v;save();setState((){});}),
+TextFormField(initialValue:phone,decoration:const InputDecoration(labelText:'No HP / WA'),onChanged:(v){phone=v;save();setState((){});}),
+TextFormField(initialValue:email,decoration:const InputDecoration(labelText:'Email'),onChanged:(v){email=v;save();setState((){});}),
+TextFormField(initialValue:website,decoration:const InputDecoration(labelText:'Website'),onChanged:(v){website=v;save();setState((){});}),
+TextFormField(initialValue:bank,decoration:const InputDecoration(labelText:'Nama Bank'),onChanged:(v){bank=v;save();setState((){});}),
+TextFormField(initialValue:accountNo,decoration:const InputDecoration(labelText:'Nomor Rekening'),onChanged:(v){accountNo=v;save();setState((){});}),
+TextFormField(initialValue:accountName,decoration:const InputDecoration(labelText:'Nama Rekening'),onChanged:(v){accountName=v;save();setState((){});}),
+TextFormField(initialValue:signer,decoration:const InputDecoration(labelText:'Nama Penandatangan'),onChanged:(v){signer=v;save();setState((){});}),
+TextFormField(initialValue:signerTitle,decoration:const InputDecoration(labelText:'Jabatan Penandatangan'),onChanged:(v){signerTitle=v;save();setState((){});}),
 TextFormField(initialValue:invoiceFormat,decoration:const InputDecoration(labelText:'Format Nomor Faktur',helperText:'{no} {bulan} {tahun}'),onChanged:(v){invoiceFormat=v;save();setState((){});}),
 Text('Contoh: $nextNo'),
 TextFormField(initialValue:'$counter',keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Nomor Urut Berikutnya'),onChanged:(v){counter=int.tryParse(v)??1;save();setState((){});}),
