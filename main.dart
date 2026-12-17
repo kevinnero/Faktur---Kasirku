@@ -23,6 +23,7 @@ String shop='Toko Saya',watermark='LUNAS',logoPath='',wmPath='',invoiceFormat='I
 Color template=Colors.blue,textColor=Colors.black,wmColor=Colors.grey;
 double wmOpacity=0.15,textBold=600,wmSize=48,wmRotation=-30;
 List<Offset?> signature=[];
+  String address='',phone='',email='',website='',shipTo='',bank='',accountNo='',accountName='',signer='',signerTitle='';
 final customerCtrl=TextEditingController(),payCtrl=TextEditingController(),notesCtrl=TextEditingController();
 final rupiah=NumberFormat.currency(locale:'id_ID',symbol:'Rp ',decimalDigits:0);
 final templates=['Modern','Klasik','Minimalis','Elegan Emas','Biru Corporate','Hijau Fresh','Merah Promo','Gelap Premium','Pastel','Garis Tabel','Struk 58mm','Struk 80mm'];
@@ -51,6 +52,7 @@ Color get headerText=>templateStyle=='Pastel'?Colors.black:Colors.white;
 Future load()async{final p=await SharedPreferences.getInstance();setState((){
 shop=p.getString('shop')??shop;watermark=p.getString('wm')??watermark;logoPath=p.getString('logo')??'';wmPath=p.getString('wmPath')??'';
 invoiceFormat=p.getString('invoiceFormat')??invoiceFormat;templateStyle=p.getString('templateStyle')??templateStyle;wmPosition=p.getString('wmPosition')??wmPosition;counter=p.getInt('counter')??1;
+  address=p.getString('address')??'';phone=p.getString('phone')??'';email=p.getString('email')??'';website=p.getString('website')??'';shipTo=p.getString('shipTo')??'';bank=p.getString('bank')??'';accountNo=p.getString('accountNo')??'';accountName=p.getString('accountName')??'';signer=p.getString('signer')??'';signerTitle=p.getString('signerTitle')??'';
 wmOpacity=p.getDouble('wmOpacity')??0.15;textBold=p.getDouble('textBold')??600;wmSize=p.getDouble('wmSize')??48;wmRotation=p.getDouble('wmRotation')??-30;
 template=Color(p.getInt('template')??Colors.blue.value);textColor=Color(p.getInt('textColor')??Colors.black.value);wmColor=Color(p.getInt('wmColor')??Colors.grey.value);
 products=(jsonDecode(p.getString('products')??'[]')as List).map((e)=>Product.fromJson(e)).toList();
@@ -58,6 +60,7 @@ history=(jsonDecode(p.getString('history')??'[]')as List).map((e)=>Invoice.fromJ
 Future save()async{final p=await SharedPreferences.getInstance();
 await p.setString('shop',shop);await p.setString('wm',watermark);await p.setString('logo',logoPath);await p.setString('wmPath',wmPath);
 await p.setString('invoiceFormat',invoiceFormat);await p.setString('templateStyle',templateStyle);await p.setString('wmPosition',wmPosition);await p.setInt('counter',counter);
+                   await p.setString('address',address);await p.setString('phone',phone);await p.setString('email',email);await p.setString('website',website);await p.setString('shipTo',shipTo);await p.setString('bank',bank);await p.setString('accountNo',accountNo);await p.setString('accountName',accountName);await p.setString('signer',signer);await p.setString('signerTitle',signerTitle);
 await p.setDouble('wmOpacity',wmOpacity);await p.setDouble('textBold',textBold);await p.setDouble('wmSize',wmSize);await p.setDouble('wmRotation',wmRotation);
 await p.setInt('template',template.value);await p.setInt('textColor',textColor.value);await p.setInt('wmColor',wmColor.value);
 await p.setString('products',jsonEncode(products.map((e)=>e.toJson()).toList()));
