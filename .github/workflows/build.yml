@@ -8,9 +8,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.24.5'
+          cache: true
       - name: Buat proyek Android
         run: |
           flutter create --org com.faktur --project-name faktur_kasir app
